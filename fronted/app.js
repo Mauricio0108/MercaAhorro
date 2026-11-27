@@ -1,15 +1,24 @@
 const API_BASE = "http://localhost:8081/api";
+const TAX_RATE = 0.19;
 
 const alertBox = document.getElementById("alertBox");
 const apiStatus = document.getElementById("apiStatus");
 const productsTableBody = document.getElementById("productsTableBody");
 const usersTableBody = document.getElementById("usersTableBody");
+const saleItemsBody = document.getElementById("saleItemsBody");
+const addSaleItemBtn = document.getElementById("addSaleItemBtn");
 const breakdownForm = document.getElementById("breakdownForm");
 const saleForm = document.getElementById("saleForm");
 const userForm = document.getElementById("userForm");
 const roleFilter = document.getElementById("roleFilter");
 const refreshBtn = document.getElementById("refreshBtn");
 const refreshUsersBtn = document.getElementById("refreshUsersBtn");
+
+let cachedProducts = [];
+
+function formatCOP(value) {
+  return `$${Number(value || 0).toLocaleString("es-CO")}`;
+}
 
 function showAlert(message, type = "success") {
   alertBox.innerHTML = `
@@ -24,6 +33,76 @@ function getRoleBadge(role) {
   if (role === "ADMIN") return `<span class="badge text-bg-danger">${role}</span>`;
   if (role === "EMPLOYEE") return `<span class="badge text-bg-primary">${role}</span>`;
   return `<span class="badge text-bg-secondary">${role}</span>`;
+}
+
+function buildProductOptions(selectedId = null) {
+  if (cachedProducts.length === 0) {
+    return `<option value="">Sin productos disponibles</option>`;
+  }
+  return cachedProducts
+    .map((p) => {
+      const selected = Number(selectedId) === Number(p.id) ? "selected" : "";
+      return `<option value="${p.id}" data-price="${p.salePrice}" ${selected}>#${p.id} - ${p.name} (Stock: ${p.stock} | ${formatCOP(p.salePrice)})</option>`;
+    })
+    .join("");
+}
+
+function addSaleRow(defaultProductId = null, defaultQty = 1) {
+  const row = document.createElement("tr");
+  const initialId = defaultProductId ?? (cachedProducts[0]?.id || "");
+  row.innerHTML = `
+    <td>
+      <select class="form-select form-select-sm sale-product-select" required>
+        ${buildProductOptions(initialId)}
+      </select>
+    </td>
+    <td>
+      <input type="number" class="form-control form-control-sm sale-qty-input" value="${defaultQty}" min="1" required />
+    </td>
+    <td class="sale-line-subtotal fw-semibold">$0</td>
+    <td class="text-center">
+      <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Quitar">×</button>
+    </td>
+  `;
+  saleItemsBody.appendChild(row);
+  recalculateSaleEstimate();
+}
+
+function refreshExistingSaleSelects() {
+  const selects = saleItemsBody.querySelectorAll(".sale-product-select");
+  selects.forEach((select) => {
+    const currentVal = select.value;
+    select.innerHTML = buildProductOptions(currentVal);
+  });
+  recalculateSaleEstimate();
+}
+
+function recalculateSaleEstimate() {
+  let subtotal = 0;
+  const rows = saleItemsBody.querySelectorAll("tr");
+
+  rows.forEach((row) => {
+    const select = row.querySelector(".sale-product-select");
+    const qtyInput = row.querySelector(".sale-qty-input");
+    const lineCell = row.querySelector(".sale-line-subtotal");
+
+    const selectedOption = select?.selectedOptions?.[0];
+    const unitPrice = Number(selectedOption?.dataset?.price || 0);
+    const qty = Math.max(0, Number(qtyInput?.value || 0));
+    const lineTotal = unitPrice * qty;
+
+    subtotal += lineTotal;
+    if (lineCell) {
+      lineCell.textContent = formatCOP(lineTotal);
+    }
+  });
+
+  const tax = Math.round(subtotal * TAX_RATE);
+  const total = subtotal + tax;
+
+  document.getElementById("estimatedSubtotal").textContent = formatCOP(subtotal);
+  document.getElementById("estimatedTax").textContent = formatCOP(tax);
+  document.getElementById("estimatedTotal").textContent = formatCOP(total);
 }
 
 async function loadUsers() {
@@ -75,8 +154,16 @@ async function loadProducts() {
       throw new Error(`HTTP ${response.status}`);
     }
     const products = await response.json();
+    cachedProducts = products;
+
     apiStatus.className = "badge text-bg-success";
     apiStatus.textContent = "API conectada (:8081)";
+
+    if (saleItemsBody.children.length === 0) {
+      addSaleRow(2, 5);
+    } else {
+      refreshExistingSaleSelects();
+    }
 
     if (products.length === 0) {
       productsTableBody.innerHTML = `<tr><td colspan="8" class="text-center py-4">No hay productos registrados.</td></tr>`;
@@ -99,7 +186,7 @@ async function loadProducts() {
             <td>${p.unitOfMeasure}</td>
             <td>${stockBadge}</td>
             <td>${p.minStock}</td>
-            <td>$${Number(p.salePrice).toLocaleString("es-CO")}</td>
+            <td>${formatCOP(p.salePrice)}</td>
           </tr>
         `;
       })
@@ -116,6 +203,21 @@ async function loadProducts() {
     `;
   }
 }
+
+addSaleItemBtn.addEventListener("click", () => addSaleRow());
+
+saleItemsBody.addEventListener("change", recalculateSaleEstimate);
+saleItemsBody.addEventListener("input", recalculateSaleEstimate);
+saleItemsBody.addEventListener("click", (event) => {
+  if (event.target.classList.contains("remove-row-btn")) {
+    if (saleItemsBody.children.length <= 1) {
+      showAlert("La venta debe tener al menos un producto.", "warning");
+      return;
+    }
+    event.target.closest("tr").remove();
+    recalculateSaleEstimate();
+  }
+});
 
 userForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -183,15 +285,15 @@ breakdownForm.addEventListener("submit", async (event) => {
 saleForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
+  const items = Array.from(saleItemsBody.querySelectorAll("tr")).map((row) => ({
+    productId: Number(row.querySelector(".sale-product-select").value),
+    quantity: Number(row.querySelector(".sale-qty-input").value)
+  }));
+
   const payload = {
     customerId: Number(document.getElementById("customerId").value),
     employeeId: Number(document.getElementById("saleEmployeeId").value),
-    items: [
-      {
-        productId: Number(document.getElementById("saleProductId").value),
-        quantity: Number(document.getElementById("saleQuantity").value)
-      }
-    ]
+    items
   };
 
   try {
@@ -207,7 +309,7 @@ saleForm.addEventListener("submit", async (event) => {
       throw new Error(data.message || `Error HTTP ${response.status}`);
     }
 
-    showAlert(`Venta #${data.id} registrada por un total de $${Number(data.total).toLocaleString("es-CO")}.`);
+    showAlert(`Venta #${data.id} registrada (${items.length} producto(s)) por un total de ${formatCOP(data.total)}.`);
     await loadProducts();
   } catch (error) {
     showAlert(`Error al registrar venta: ${error.message}`, "danger");
