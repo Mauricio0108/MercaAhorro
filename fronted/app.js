@@ -14,6 +14,8 @@ const closeSaleDetailsBtn = document.getElementById("closeSaleDetailsBtn");
 const saleItemsBody = document.getElementById("saleItemsBody");
 const addSaleItemBtn = document.getElementById("addSaleItemBtn");
 const onlyLowStockToggle = document.getElementById("onlyLowStockToggle");
+const entryProductIdSelect = document.getElementById("entryProductId");
+const stockEntryForm = document.getElementById("stockEntryForm");
 const breakdownForm = document.getElementById("breakdownForm");
 const saleForm = document.getElementById("saleForm");
 const userForm = document.getElementById("userForm");
@@ -57,9 +59,14 @@ function buildProductOptions(selectedId = null) {
   return cachedProducts
     .map((p) => {
       const selected = Number(selectedId) === Number(p.id) ? "selected" : "";
-      return `<option value="${p.id}" data-price="${p.salePrice}" ${selected}>#${p.id} - ${p.name} (Stock: ${p.stock} | ${formatCOP(p.salePrice)})</option>`;
+      return `<option value="${p.id}" data-price="${p.salePrice}" ${selected}>#${p.id} - ${p.name} (Stock: ${p.stock} | Mín: ${p.minStock} | ${formatCOP(p.salePrice)})</option>`;
     })
     .join("");
+}
+
+function syncEntryProductSelect(selectedId = null) {
+  const targetId = selectedId ?? (entryProductIdSelect.value || cachedProducts[0]?.id || "");
+  entryProductIdSelect.innerHTML = buildProductOptions(targetId);
 }
 
 function addSaleRow(defaultProductId = null, defaultQty = 1) {
@@ -146,7 +153,7 @@ function updateStockKpisAndTable(products) {
   if (filtered.length === 0) {
     productsTableBody.innerHTML = `
       <tr>
-        <td colspan="9" class="text-center py-4">
+        <td colspan="10" class="text-center py-4">
           ${onlyLowStockToggle.checked ? "No hay productos por debajo del tope mínimo." : "No hay productos registrados."}
         </td>
       </tr>
@@ -169,6 +176,10 @@ function updateStockKpisAndTable(products) {
         ? `<span class="badge text-bg-danger">Falta suplir (${missingForMin})</span>`
         : `<span class="badge text-bg-success">Cubierto</span>`;
 
+      const actionBtn = needsRestock
+        ? `<button type="button" class="btn btn-sm btn-warning restock-fill-btn" data-product-id="${p.id}" data-missing="${missingForMin}">Reponer tope</button>`
+        : `<span class="text-muted small">OK</span>`;
+
       return `
         <tr>
           <td>${p.id}</td>
@@ -180,6 +191,7 @@ function updateStockKpisAndTable(products) {
           <td><strong>${missingForMin}</strong></td>
           <td>${restockBadge}</td>
           <td>${formatCOP(p.salePrice)}</td>
+          <td>${actionBtn}</td>
         </tr>
       `;
     })
@@ -198,6 +210,8 @@ async function loadProducts() {
     apiStatus.className = "badge text-bg-success";
     apiStatus.textContent = "API conectada (:8081)";
 
+    syncEntryProductSelect();
+
     if (saleItemsBody.children.length === 0) {
       addSaleRow(2, 5);
     } else {
@@ -210,7 +224,7 @@ async function loadProducts() {
     apiStatus.textContent = "API sin conexión";
     productsTableBody.innerHTML = `
       <tr>
-        <td colspan="9" class="text-center text-danger py-4">
+        <td colspan="10" class="text-center text-danger py-4">
           No se pudo conectar con ${API_BASE}/products (${error.message}). Verifica que BackendApplication esté corriendo.
         </td>
       </tr>
@@ -371,6 +385,49 @@ async function loadUsers() {
     `;
   }
 }
+
+stockEntryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const productId = Number(entryProductIdSelect.value);
+  const payload = {
+    employeeId: Number(document.getElementById("entryEmployeeId").value),
+    movementType: "ENTRY",
+    quantity: Number(document.getElementById("entryQuantity").value),
+    notes: document.getElementById("entryNotes").value.trim() || "Entrada de mercancía (ENTRY)"
+  };
+
+  try {
+    const response = await fetch(`${API_BASE}/products/${productId}/stock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    document.getElementById("stockEntryResult").textContent = JSON.stringify(data, null, 2);
+
+    if (!response.ok) {
+      throw new Error(data.message || `Error HTTP ${response.status}`);
+    }
+
+    showAlert(`Entrada registrada para "${data.name}": nuevo stock ${data.stock}.`);
+    await loadProducts();
+  } catch (error) {
+    showAlert(`Error al registrar entrada: ${error.message}`, "danger");
+  }
+});
+
+productsTableBody.addEventListener("click", (event) => {
+  const btn = event.target.closest(".restock-fill-btn");
+  if (!btn) return;
+  const productId = btn.dataset.productId;
+  const missing = Number(btn.dataset.missing || 1);
+
+  syncEntryProductSelect(productId);
+  document.getElementById("entryQuantity").value = Math.max(1, missing);
+  document.getElementById("entryNotes").value = `Reposición para cubrir tope mínimo (+${missing})`;
+  stockEntryForm.scrollIntoView({ behavior: "smooth", block: "center" });
+});
 
 onlyLowStockToggle.addEventListener("change", () => updateStockKpisAndTable(cachedProducts));
 closeSaleDetailsBtn.addEventListener("click", () => saleDetailsBox.classList.add("d-none"));

@@ -56,6 +56,40 @@
       </div>
     </div>
 
+    <!-- Entrada de Mercancía / Reposición -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-warning text-dark">
+        <strong>Registrar Entrada de Mercancía / Reposición (`POST /api/products/{id}/stock`)</strong>
+      </div>
+      <div class="card-body">
+        <form id="stockEntryForm" class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">Producto</label>
+            <select class="form-select" id="entryProductId" required></select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Empleado ID</label>
+            <input type="number" class="form-control" id="entryEmployeeId" value="3" min="1" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Cantidad (`ENTRY`)</label>
+            <input type="number" class="form-control" id="entryQuantity" value="10" min="1" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Notas</label>
+            <input type="text" class="form-control" id="entryNotes" placeholder="Reposición tope" />
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-warning w-100 fw-semibold">Registrar Entrada</button>
+          </div>
+        </form>
+        <div class="mt-3">
+          <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
+          <pre id="stockEntryResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 120px; overflow: auto;">{}</pre>
+        </div>
+      </div>
+    </div>
+
     <div class="row g-4 mb-4">
       <!-- Tarjeta de Despiece -->
       <div class="col-lg-5">
@@ -173,10 +207,11 @@
               <th>Faltante para tope</th>
               <th>Estado reposición</th>
               <th>Precio Venta</th>
+              <th>Acción</th>
             </tr>
           </thead>
           <tbody id="productsTableBody">
-            <tr><td colspan="9" class="text-center py-4">Cargando productos...</td></tr>
+            <tr><td colspan="10" class="text-center py-4">Cargando productos...</td></tr>
           </tbody>
         </table>
       </div>
