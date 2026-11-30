@@ -1,6 +1,8 @@
 const API_BASE = "http://localhost:8081/api";
 const TAX_RATE = 0.19;
 
+const productSearchInput = document.getElementById("productSearchInput");
+const clearProductSearchBtn = document.getElementById("clearProductSearchBtn");
 const alertBox = document.getElementById("alertBox");
 const apiStatus = document.getElementById("apiStatus");
 const productsTableBody = document.getElementById("productsTableBody");
@@ -184,15 +186,30 @@ function updateStockKpisAndTable(products) {
   document.getElementById("kpiLowStockCount").textContent = lowStockCount.toLocaleString("es-CO");
   document.getElementById("kpiMissingUnits").textContent = missingUnits.toLocaleString("es-CO");
 
-  const filtered = onlyLowStockToggle.checked
-    ? products.filter((p) => Number(p.stock || 0) < Number(p.minStock || 0))
-    : products;
+  const query = (productSearchInput?.value || "").trim().toLowerCase();
+
+  const filtered = products.filter((p) => {
+    const stock = Number(p.stock || 0);
+    const minStock = Number(p.minStock || 0);
+    const matchesLowStock = !onlyLowStockToggle.checked || stock < minStock;
+
+    if (!matchesLowStock) return false;
+    if (!query) return true;
+
+    const name = String(p.name || "").toLowerCase();
+    const brand = String(p.brand || "").toLowerCase();
+    const category = String(p.category || "").toLowerCase();
+
+    return name.includes(query) || brand.includes(query) || category.includes(query);
+  });
 
   if (filtered.length === 0) {
     productsTableBody.innerHTML = `
       <tr>
         <td colspan="10" class="text-center py-4">
-          ${onlyLowStockToggle.checked ? "No hay productos por debajo del tope mínimo." : "No hay productos registrados."}
+          ${query || onlyLowStockToggle.checked
+            ? "No hay productos que coincidan con el filtro actual."
+            : "No hay productos registrados."}
         </td>
       </tr>
     `;
@@ -731,6 +748,13 @@ refreshUsersBtn.addEventListener("click", loadUsers);
 refreshBtn.addEventListener("click", loadProducts);
 refreshSalesBtn.addEventListener("click", loadSalesHistory);
 refreshBreakdownsBtn.addEventListener("click", loadBreakdownsHistory);
+
+productSearchInput.addEventListener("input", () => updateStockKpisAndTable(cachedProducts));
+clearProductSearchBtn.addEventListener("click", () => {
+  productSearchInput.value = "";
+  updateStockKpisAndTable(cachedProducts);
+  productSearchInput.focus();
+});
 
 loadUsers();
 loadProducts();

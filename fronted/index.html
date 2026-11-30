@@ -151,9 +151,19 @@
 
         <!-- Tabla de Inventario y Reposición -->
         <div class="card shadow-sm mb-4">
-          <div class="card-header d-flex justify-content-between align-items-center">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <strong>Inventario y Control de Tope Mínimo (/api/products)</strong>
-            <button class="btn btn-sm btn-outline-secondary" id="refreshBtn">Actualizar</button>
+            <div class="d-flex align-items-center gap-2">
+              <input
+                type="search"
+                class="form-control form-control-sm"
+                id="productSearchInput"
+                placeholder="Buscar por nombre, marca o categoría..."
+                style="min-width: 250px;"
+              />
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="clearProductSearchBtn">Limpiar</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshBtn">Actualizar</button>
+            </div>
           </div>
           <div class="table-responsive">
             <table class="table table-striped table-hover align-middle mb-0">
