@@ -284,6 +284,43 @@
       </div>
     </div>
 
+    <!-- Movimientos de Inventario -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+        <strong>Movimientos de Inventario (/api/movements)</strong>
+        <div class="d-flex align-items-center gap-2">
+          <select class="form-select form-select-sm w-auto" id="movementTypeFilter">
+            <option value="">Todos los tipos</option>
+            <option value="ENTRY">ENTRY</option>
+            <option value="EXIT">EXIT</option>
+            <option value="BREAKDOWN_IN">BREAKDOWN_IN</option>
+            <option value="BREAKDOWN_OUT">BREAKDOWN_OUT</option>
+          </select>
+          <button class="btn btn-sm btn-outline-light" id="refreshMovementsBtn">Actualizar</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-striped table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Empleado</th>
+                <th>Notas</th>
+              </tr>
+            </thead>
+            <tbody id="movementsTableBody">
+              <tr><td colspan="7" class="text-center py-3">Cargando movimientos...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- Historial de Ventas -->
     <div class="card shadow-sm mb-4">
       <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">

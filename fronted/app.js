@@ -4,6 +4,7 @@ const TAX_RATE = 0.19;
 const alertBox = document.getElementById("alertBox");
 const apiStatus = document.getElementById("apiStatus");
 const productsTableBody = document.getElementById("productsTableBody");
+const movementsTableBody = document.getElementById("movementsTableBody");
 const usersTableBody = document.getElementById("usersTableBody");
 const salesHistoryBody = document.getElementById("salesHistoryBody");
 const breakdownsHistoryBody = document.getElementById("breakdownsHistoryBody");
@@ -20,8 +21,10 @@ const stockEntryForm = document.getElementById("stockEntryForm");
 const breakdownForm = document.getElementById("breakdownForm");
 const saleForm = document.getElementById("saleForm");
 const userForm = document.getElementById("userForm");
+const movementTypeFilter = document.getElementById("movementTypeFilter");
 const roleFilter = document.getElementById("roleFilter");
 const refreshBtn = document.getElementById("refreshBtn");
+const refreshMovementsBtn = document.getElementById("refreshMovementsBtn");
 const refreshSalesBtn = document.getElementById("refreshSalesBtn");
 const refreshBreakdownsBtn = document.getElementById("refreshBreakdownsBtn");
 const refreshUsersBtn = document.getElementById("refreshUsersBtn");
@@ -51,6 +54,14 @@ function getRoleBadge(role) {
   if (role === "ADMIN") return `<span class="badge text-bg-danger">${role}</span>`;
   if (role === "EMPLOYEE") return `<span class="badge text-bg-primary">${role}</span>`;
   return `<span class="badge text-bg-secondary">${role}</span>`;
+}
+
+function getMovementBadge(type) {
+  if (type === "ENTRY") return `<span class="badge text-bg-warning text-dark">${type}</span>`;
+  if (type === "EXIT") return `<span class="badge text-bg-danger">${type}</span>`;
+  if (type === "BREAKDOWN_IN") return `<span class="badge text-bg-success">${type}</span>`;
+  if (type === "BREAKDOWN_OUT") return `<span class="badge text-bg-primary">${type}</span>`;
+  return `<span class="badge text-bg-secondary">${type}</span>`;
 }
 
 function buildProductOptions(selectedId = null) {
@@ -227,6 +238,49 @@ async function loadProducts() {
       <tr>
         <td colspan="10" class="text-center text-danger py-4">
           No se pudo conectar con ${API_BASE}/products (${error.message}). Verifica que BackendApplication esté corriendo.
+        </td>
+      </tr>
+    `;
+  }
+}
+
+async function loadMovements() {
+  const selectedType = movementTypeFilter.value;
+  const endpoint = selectedType
+    ? `${API_BASE}/movements?movementType=${encodeURIComponent(selectedType)}`
+    : `${API_BASE}/movements`;
+
+  try {
+    const response = await fetch(endpoint);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const movements = await response.json();
+
+    if (movements.length === 0) {
+      movementsTableBody.innerHTML = `<tr><td colspan="7" class="text-center py-3">No hay movimientos para mostrar.</td></tr>`;
+      return;
+    }
+
+    const sorted = [...movements].sort((a, b) => Number(b.id) - Number(a.id));
+    movementsTableBody.innerHTML = sorted
+      .map((m) => `
+        <tr>
+          <td>#${m.id}</td>
+          <td>${formatDate(m.createdAt)}</td>
+          <td>${getMovementBadge(m.movementType)}</td>
+          <td>${m.product?.name || `Producto #${m.product?.id ?? "-"}`}</td>
+          <td><strong>${m.quantity}</strong></td>
+          <td>${m.employee?.fullName || `ID ${m.employee?.id ?? "-"}`}</td>
+          <td>${m.notes || "-"}</td>
+        </tr>
+      `)
+      .join("");
+  } catch (error) {
+    movementsTableBody.innerHTML = `
+      <tr>
+        <td colspan="7" class="text-center text-danger py-3">
+          Error cargando movimientos: ${error.message}
         </td>
       </tr>
     `;
@@ -454,7 +508,7 @@ stockEntryForm.addEventListener("submit", async (event) => {
     }
 
     showAlert(`Entrada registrada para "${data.name}": nuevo stock ${data.stock}.`);
-    await loadProducts();
+    await Promise.all([loadProducts(), loadMovements()]);
   } catch (error) {
     showAlert(`Error al registrar entrada: ${error.message}`, "danger");
   }
@@ -554,7 +608,7 @@ breakdownForm.addEventListener("submit", async (event) => {
     }
 
     showAlert(`Despiece #${data.id} ejecutado: generó ${data.generatedQuantity} unidades.`);
-    await Promise.all([loadProducts(), loadBreakdownsHistory()]);
+    await Promise.all([loadProducts(), loadBreakdownsHistory(), loadMovements()]);
   } catch (error) {
     showAlert(`Error al ejecutar despiece: ${error.message}`, "danger");
   }
@@ -588,12 +642,14 @@ saleForm.addEventListener("submit", async (event) => {
     }
 
     showAlert(`Venta #${data.id} registrada (${items.length} producto(s)) por un total de ${formatCOP(data.total)}.`);
-    await Promise.all([loadProducts(), loadSalesHistory()]);
+    await Promise.all([loadProducts(), loadSalesHistory(), loadMovements()]);
   } catch (error) {
     showAlert(`Error al registrar venta: ${error.message}`, "danger");
   }
 });
 
+movementTypeFilter.addEventListener("change", loadMovements);
+refreshMovementsBtn.addEventListener("click", loadMovements);
 roleFilter.addEventListener("change", loadUsers);
 refreshUsersBtn.addEventListener("click", loadUsers);
 refreshBtn.addEventListener("click", loadProducts);
@@ -602,5 +658,6 @@ refreshBreakdownsBtn.addEventListener("click", loadBreakdownsHistory);
 
 loadUsers();
 loadProducts();
+loadMovements();
 loadSalesHistory();
 loadBreakdownsHistory();
