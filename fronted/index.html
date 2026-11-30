@@ -49,17 +49,84 @@
             <small class="text-muted d-block">Vista de inventario</small>
             <div class="form-check form-switch mt-2">
               <input class="form-check-input" type="checkbox" id="onlyLowStockToggle" />
-              <label class="form-check-label" for="onlyLowStockToggle">Solo por suplir (`stock < minStock`)</label>
+              <label class="form-check-label" for="onlyLowStockToggle">Solo por suplir (stock menor que tope mínimo)</label>
             </div>
           </div>
         </div>
       </div>
     </div>
 
+    <!-- Crear Nuevo Producto -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-info text-dark">
+        <strong>Crear Nuevo Producto (POST /api/products)</strong>
+      </div>
+      <div class="card-body">
+        <form id="createProductForm" class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Nombre (name)</label>
+            <input type="text" class="form-control" id="prodName" placeholder="Ej. Chocolate en Barra x250g" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Marca (brand)</label>
+            <input type="text" class="form-control" id="prodBrand" placeholder="Ej. Corona" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Categoría (category)</label>
+            <input type="text" class="form-control" id="prodCategory" placeholder="Ej. Despensa" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Unidad (unitOfMeasure)</label>
+            <select class="form-select" id="prodUnit" required>
+              <option value="UNIT">UNIT</option>
+              <option value="PACK">PACK</option>
+              <option value="BOX">BOX</option>
+              <option value="BAG">BAG</option>
+              <option value="TRAY">TRAY</option>
+              <option value="POUND">POUND</option>
+            </select>
+          </div>
+
+          <div class="col-md-2">
+            <label class="form-label">Stock inicial (stock)</label>
+            <input type="number" class="form-control" id="prodStock" value="0" min="0" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Tope mín. (minStock)</label>
+            <input type="number" class="form-control" id="prodMinStock" value="5" min="0" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Stock máx. (maxStock)</label>
+            <input type="number" class="form-control" id="prodMaxStock" value="50" min="1" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Precio compra</label>
+            <input type="number" step="0.01" class="form-control" id="prodPurchasePrice" value="3000.00" min="0" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Precio venta</label>
+            <input type="number" step="0.01" class="form-control" id="prodSalePrice" value="4200.00" min="0" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Vencimiento</label>
+            <input type="date" class="form-control" id="prodExpirationDate" />
+          </div>
+
+          <div class="col-md-3 d-flex align-items-end">
+            <button type="submit" class="btn btn-info w-100 fw-semibold">Guardar Producto</button>
+          </div>
+          <div class="col-md-9">
+            <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
+            <pre id="createProductResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 90px; overflow: auto;">{}</pre>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Entrada de Mercancía / Reposición -->
     <div class="card shadow-sm mb-4">
       <div class="card-header bg-warning text-dark">
-        <strong>Registrar Entrada de Mercancía / Reposición (`POST /api/products/{id}/stock`)</strong>
+        <strong>Registrar Entrada de Mercancía / Reposición (POST /api/products/{id}/stock)</strong>
       </div>
       <div class="card-body">
         <form id="stockEntryForm" class="row g-3 align-items-end">
@@ -72,7 +139,7 @@
             <input type="number" class="form-control" id="entryEmployeeId" value="3" min="1" required />
           </div>
           <div class="col-md-2">
-            <label class="form-label">Cantidad (`ENTRY`)</label>
+            <label class="form-label">Cantidad (ENTRY)</label>
             <input type="number" class="form-control" id="entryQuantity" value="10" min="1" required />
           </div>
           <div class="col-md-2">
@@ -100,15 +167,15 @@
           <div class="card-body">
             <form id="breakdownForm" class="row g-3">
               <div class="col-sm-4">
-                <label class="form-label">Regla ID (`ruleId`)</label>
+                <label class="form-label">Regla ID (ruleId)</label>
                 <input type="number" class="form-control" id="ruleId" value="1" min="1" required />
               </div>
               <div class="col-sm-4">
-                <label class="form-label">Empleado ID (`employeeId`)</label>
+                <label class="form-label">Empleado ID (employeeId)</label>
                 <input type="number" class="form-control" id="breakdownEmployeeId" value="3" min="1" required />
               </div>
               <div class="col-sm-4">
-                <label class="form-label">Cantidad origen (`sourceQuantity`)</label>
+                <label class="form-label">Cantidad origen (sourceQuantity)</label>
                 <input type="number" class="form-control" id="sourceQuantity" value="1" min="1" required />
               </div>
               <div class="col-12">
@@ -138,11 +205,11 @@
             <form id="saleForm">
               <div class="row g-3 mb-3">
                 <div class="col-sm-6">
-                  <label class="form-label">Cliente ID (`customerId`)</label>
+                  <label class="form-label">Cliente ID (customerId)</label>
                   <input type="number" class="form-control" id="customerId" value="6" min="1" required />
                 </div>
                 <div class="col-sm-6">
-                  <label class="form-label">Empleado ID (`employeeId`)</label>
+                  <label class="form-label">Empleado ID (employeeId)</label>
                   <input type="number" class="form-control" id="saleEmployeeId" value="3" min="1" required />
                 </div>
               </div>
@@ -191,7 +258,7 @@
     <!-- Tabla de Inventario y Reposición -->
     <div class="card shadow-sm mb-4">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>Inventario y Control de Tope Mínimo (`/api/products`)</strong>
+        <strong>Inventario y Control de Tope Mínimo (/api/products)</strong>
         <button class="btn btn-sm btn-outline-secondary" id="refreshBtn">Actualizar</button>
       </div>
       <div class="table-responsive">
@@ -220,7 +287,7 @@
     <!-- Historial de Ventas -->
     <div class="card shadow-sm mb-4">
       <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-        <strong>Historial de Ventas (`/api/sales`)</strong>
+        <strong>Historial de Ventas (/api/sales)</strong>
         <button class="btn btn-sm btn-outline-light" id="refreshSalesBtn">Actualizar</button>
       </div>
       <div class="card-body">
@@ -272,7 +339,7 @@
     <!-- Historial de Órdenes de Despiece -->
     <div class="card shadow-sm mb-4">
       <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <strong>Historial de Órdenes de Despiece (`/api/breakdowns/orders`)</strong>
+        <strong>Historial de Órdenes de Despiece (/api/breakdowns/orders)</strong>
         <button class="btn btn-sm btn-outline-light" id="refreshBreakdownsBtn">Actualizar</button>
       </div>
       <div class="card-body">
@@ -301,7 +368,7 @@
     <!-- Sección de Usuarios -->
     <div class="card shadow-sm">
       <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-        <strong>Gestión de Usuarios (`/api/users`)</strong>
+        <strong>Gestión de Usuarios (/api/users)</strong>
         <div class="d-flex align-items-center gap-2">
           <select class="form-select form-select-sm w-auto" id="roleFilter">
             <option value="">Todos los roles</option>
@@ -315,23 +382,23 @@
       <div class="card-body">
         <form id="userForm" class="row g-3 mb-4">
           <div class="col-md-3">
-            <label class="form-label">Nombre completo (`fullName`)</label>
+            <label class="form-label">Nombre completo (fullName)</label>
             <input type="text" class="form-control" id="fullName" placeholder="Ej. Laura Restrepo" required />
           </div>
           <div class="col-md-2">
-            <label class="form-label">Documento (`documentNumber`)</label>
+            <label class="form-label">Documento (documentNumber)</label>
             <input type="text" class="form-control" id="documentNumber" placeholder="Ej. 1036112233" required />
           </div>
           <div class="col-md-3">
-            <label class="form-label">Correo (`email`)</label>
+            <label class="form-label">Correo (email)</label>
             <input type="email" class="form-control" id="email" placeholder="laura@correo.com" required />
           </div>
           <div class="col-md-2">
-            <label class="form-label">Teléfono (`phone`)</label>
+            <label class="form-label">Teléfono (phone)</label>
             <input type="text" class="form-control" id="phone" placeholder="3009876543" />
           </div>
           <div class="col-md-2">
-            <label class="form-label">Rol (`role`)</label>
+            <label class="form-label">Rol (role)</label>
             <select class="form-select" id="userRole" required>
               <option value="CUSTOMER">CUSTOMER</option>
               <option value="EMPLOYEE">EMPLOYEE</option>
@@ -339,7 +406,7 @@
             </select>
           </div>
           <div class="col-md-3">
-            <label class="form-label">Contraseña (`password`)</label>
+            <label class="form-label">Contraseña (password)</label>
             <input type="password" class="form-control" id="userPassword" placeholder="Mínimo 4 caracteres" required />
           </div>
           <div class="col-md-3 d-flex align-items-end">

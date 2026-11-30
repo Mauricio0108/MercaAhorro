@@ -15,6 +15,7 @@ const saleItemsBody = document.getElementById("saleItemsBody");
 const addSaleItemBtn = document.getElementById("addSaleItemBtn");
 const onlyLowStockToggle = document.getElementById("onlyLowStockToggle");
 const entryProductIdSelect = document.getElementById("entryProductId");
+const createProductForm = document.getElementById("createProductForm");
 const stockEntryForm = document.getElementById("stockEntryForm");
 const breakdownForm = document.getElementById("breakdownForm");
 const saleForm = document.getElementById("saleForm");
@@ -385,6 +386,48 @@ async function loadUsers() {
     `;
   }
 }
+
+createProductForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const expirationValue = document.getElementById("prodExpirationDate").value;
+  const payload = {
+    name: document.getElementById("prodName").value.trim(),
+    brand: document.getElementById("prodBrand").value.trim(),
+    category: document.getElementById("prodCategory").value.trim(),
+    unitOfMeasure: document.getElementById("prodUnit").value,
+    stock: Number(document.getElementById("prodStock").value),
+    minStock: Number(document.getElementById("prodMinStock").value),
+    maxStock: Number(document.getElementById("prodMaxStock").value),
+    purchasePrice: Number(document.getElementById("prodPurchasePrice").value),
+    salePrice: Number(document.getElementById("prodSalePrice").value),
+    expirationDate: expirationValue || null,
+    active: true
+  };
+
+  try {
+    const response = await fetch(`${API_BASE}/products`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    document.getElementById("createProductResult").textContent = JSON.stringify(data, null, 2);
+
+    if (!response.ok) {
+      throw new Error(data.message || `Error HTTP ${response.status}`);
+    }
+
+    showAlert(`Producto "${data.name}" creado con ID #${data.id}.`);
+    createProductForm.reset();
+    document.getElementById("prodStock").value = "0";
+    document.getElementById("prodMinStock").value = "5";
+    document.getElementById("prodMaxStock").value = "50";
+    await loadProducts();
+  } catch (error) {
+    showAlert(`Error al crear producto: ${error.message}`, "danger");
+  }
+});
 
 stockEntryForm.addEventListener("submit", async (event) => {
   event.preventDefault();
