@@ -74,4 +74,44 @@ public class ProductService {
 
         return updated;
     }
+    @Transactional
+    public Product updateProduct(Long id, Product updatedProduct) {
+        Product existing = findById(id);
+
+        if (updatedProduct.getName() != null && !updatedProduct.getName().isBlank()) {
+            existing.setName(updatedProduct.getName().trim());
+        }
+        if (updatedProduct.getBrand() != null && !updatedProduct.getBrand().isBlank()) {
+            existing.setBrand(updatedProduct.getBrand().trim());
+        }
+        if (updatedProduct.getCategory() != null && !updatedProduct.getCategory().isBlank()) {
+            existing.setCategory(updatedProduct.getCategory().trim());
+        }
+        if (updatedProduct.getUnitOfMeasure() != null && !updatedProduct.getUnitOfMeasure().isBlank()) {
+            existing.setUnitOfMeasure(updatedProduct.getUnitOfMeasure().trim());
+        }
+        if (updatedProduct.getStock() != null) {
+            existing.setStock(updatedProduct.getStock());
+        }
+        if (updatedProduct.getMinStock() != null) {
+            existing.setMinStock(updatedProduct.getMinStock());
+        }
+        if (updatedProduct.getMaxStock() != null) {
+            existing.setMaxStock(updatedProduct.getMaxStock());
+        }
+        if (updatedProduct.getPurchasePrice() != null) {
+            existing.setPurchasePrice(updatedProduct.getPurchasePrice());
+        }
+        if (updatedProduct.getSalePrice() != null) {
+            existing.setSalePrice(updatedProduct.getSalePrice());
+        }
+        if (updatedProduct.getExpirationDate() != null) {
+            existing.setExpirationDate(updatedProduct.getExpirationDate());
+        }
+        if (updatedProduct.getActive() != null) {
+            existing.setActive(updatedProduct.getActive());
+        }
+
+        return productRepository.save(existing);
+    }
 }

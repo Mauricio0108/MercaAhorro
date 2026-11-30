@@ -16,6 +16,14 @@ const saleItemsBody = document.getElementById("saleItemsBody");
 const addSaleItemBtn = document.getElementById("addSaleItemBtn");
 const onlyLowStockToggle = document.getElementById("onlyLowStockToggle");
 const entryProductIdSelect = document.getElementById("entryProductId");
+const editProductCard = document.getElementById("editProductCard");
+const editProductForm = document.getElementById("editProductForm");
+const editProductTitle = document.getElementById("editProductTitle");
+const editProductIdInput = document.getElementById("editProductId");
+const editProductNameDisplay = document.getElementById("editProductNameDisplay");
+const editSalePriceInput = document.getElementById("editSalePrice");
+const editMinStockInput = document.getElementById("editMinStock");
+const cancelEditProductBtn = document.getElementById("cancelEditProductBtn");
 const createProductForm = document.getElementById("createProductForm");
 const stockEntryForm = document.getElementById("stockEntryForm");
 const breakdownForm = document.getElementById("breakdownForm");
@@ -79,6 +87,24 @@ function buildProductOptions(selectedId = null) {
 function syncEntryProductSelect(selectedId = null) {
   const targetId = selectedId ?? (entryProductIdSelect.value || cachedProducts[0]?.id || "");
   entryProductIdSelect.innerHTML = buildProductOptions(targetId);
+}
+
+function openEditProductForm(productId) {
+  const product = cachedProducts.find((p) => Number(p.id) === Number(productId));
+  if (!product) return;
+
+  const inventoryTabBtn = document.getElementById("tab-inventory-btn");
+  if (inventoryTabBtn && !inventoryTabBtn.classList.contains("active")) {
+    bootstrap.Tab.getOrCreateInstance(inventoryTabBtn).show();
+  }
+
+  editProductIdInput.value = product.id;
+  editProductNameDisplay.value = `#${product.id} - ${product.name}`;
+  editProductTitle.textContent = `Editar Producto #${product.id} (PUT /api/products/${product.id})`;
+  editSalePriceInput.value = Number(product.salePrice ?? 0);
+  editMinStockInput.value = Number(product.minStock ?? 0);
+  editProductCard.classList.remove("d-none");
+  editProductCard.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function addSaleRow(defaultProductId = null, defaultQty = 1) {
@@ -188,9 +214,11 @@ function updateStockKpisAndTable(products) {
         ? `<span class="badge text-bg-danger">Falta suplir (${missingForMin})</span>`
         : `<span class="badge text-bg-success">Cubierto</span>`;
 
-      const actionBtn = needsRestock
+      const restockBtn = needsRestock
         ? `<button type="button" class="btn btn-sm btn-warning restock-fill-btn" data-product-id="${p.id}" data-missing="${missingForMin}">Reponer tope</button>`
-        : `<span class="text-muted small">OK</span>`;
+        : "";
+
+      const editBtn = `<button type="button" class="btn btn-sm btn-outline-dark edit-product-btn" data-product-id="${p.id}">Editar</button>`;
 
       return `
         <tr>
@@ -203,7 +231,7 @@ function updateStockKpisAndTable(products) {
           <td><strong>${missingForMin}</strong></td>
           <td>${restockBadge}</td>
           <td>${formatCOP(p.salePrice)}</td>
-          <td>${actionBtn}</td>
+          <td class="d-flex gap-1">${editBtn}${restockBtn}</td>
         </tr>
       `;
     })
@@ -441,6 +469,43 @@ async function loadUsers() {
   }
 }
 
+editProductForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const productId = Number(editProductIdInput.value);
+  const existing = cachedProducts.find((p) => Number(p.id) === productId);
+  if (!existing) return;
+
+  const payload = {
+    ...existing,
+    salePrice: Number(editSalePriceInput.value),
+    minStock: Number(editMinStockInput.value)
+  };
+
+  try {
+    const response = await fetch(`${API_BASE}/products/${productId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    document.getElementById("editProductResult").textContent = JSON.stringify(data, null, 2);
+
+    if (!response.ok) {
+      throw new Error(data.message || `Error HTTP ${response.status}`);
+    }
+
+    showAlert(`Producto #${data.id} (${data.name}) actualizado: precio ${formatCOP(data.salePrice)} y tope mínimo ${data.minStock}.`);
+    await loadProducts();
+  } catch (error) {
+    showAlert(`Error al actualizar producto: ${error.message}`, "danger");
+  }
+});
+
+cancelEditProductBtn.addEventListener("click", () => {
+  editProductCard.classList.add("d-none");
+});
+
 createProductForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -515,10 +580,16 @@ stockEntryForm.addEventListener("submit", async (event) => {
 });
 
 productsTableBody.addEventListener("click", (event) => {
-  const btn = event.target.closest(".restock-fill-btn");
-  if (!btn) return;
-  const productId = btn.dataset.productId;
-  const missing = Number(btn.dataset.missing || 1);
+  const editBtn = event.target.closest(".edit-product-btn");
+  if (editBtn) {
+    openEditProductForm(editBtn.dataset.productId);
+    return;
+  }
+
+  const restockBtn = event.target.closest(".restock-fill-btn");
+  if (!restockBtn) return;
+  const productId = restockBtn.dataset.productId;
+  const missing = Number(restockBtn.dataset.missing || 1);
 
   const inventoryTabBtn = document.getElementById("tab-inventory-btn");
   if (inventoryTabBtn && !inventoryTabBtn.classList.contains("active")) {
