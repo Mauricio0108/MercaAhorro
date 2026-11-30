@@ -5,19 +5,34 @@ const alertBox = document.getElementById("alertBox");
 const apiStatus = document.getElementById("apiStatus");
 const productsTableBody = document.getElementById("productsTableBody");
 const usersTableBody = document.getElementById("usersTableBody");
+const salesHistoryBody = document.getElementById("salesHistoryBody");
+const breakdownsHistoryBody = document.getElementById("breakdownsHistoryBody");
+const saleDetailsBox = document.getElementById("saleDetailsBox");
+const saleDetailsBody = document.getElementById("saleDetailsBody");
+const saleDetailsTitle = document.getElementById("saleDetailsTitle");
+const closeSaleDetailsBtn = document.getElementById("closeSaleDetailsBtn");
 const saleItemsBody = document.getElementById("saleItemsBody");
 const addSaleItemBtn = document.getElementById("addSaleItemBtn");
+const onlyLowStockToggle = document.getElementById("onlyLowStockToggle");
 const breakdownForm = document.getElementById("breakdownForm");
 const saleForm = document.getElementById("saleForm");
 const userForm = document.getElementById("userForm");
 const roleFilter = document.getElementById("roleFilter");
 const refreshBtn = document.getElementById("refreshBtn");
+const refreshSalesBtn = document.getElementById("refreshSalesBtn");
+const refreshBreakdownsBtn = document.getElementById("refreshBreakdownsBtn");
 const refreshUsersBtn = document.getElementById("refreshUsersBtn");
 
 let cachedProducts = [];
 
 function formatCOP(value) {
   return `$${Number(value || 0).toLocaleString("es-CO")}`;
+}
+
+function formatDate(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("es-CO");
 }
 
 function showAlert(message, type = "success") {
@@ -105,6 +120,216 @@ function recalculateSaleEstimate() {
   document.getElementById("estimatedTotal").textContent = formatCOP(total);
 }
 
+function updateStockKpisAndTable(products) {
+  let totalStock = 0;
+  let lowStockCount = 0;
+  let missingUnits = 0;
+
+  products.forEach((p) => {
+    const stock = Number(p.stock || 0);
+    const minStock = Number(p.minStock || 0);
+    totalStock += stock;
+    if (stock < minStock) {
+      lowStockCount += 1;
+      missingUnits += (minStock - stock);
+    }
+  });
+
+  document.getElementById("kpiTotalStock").textContent = totalStock.toLocaleString("es-CO");
+  document.getElementById("kpiLowStockCount").textContent = lowStockCount.toLocaleString("es-CO");
+  document.getElementById("kpiMissingUnits").textContent = missingUnits.toLocaleString("es-CO");
+
+  const filtered = onlyLowStockToggle.checked
+    ? products.filter((p) => Number(p.stock || 0) < Number(p.minStock || 0))
+    : products;
+
+  if (filtered.length === 0) {
+    productsTableBody.innerHTML = `
+      <tr>
+        <td colspan="9" class="text-center py-4">
+          ${onlyLowStockToggle.checked ? "No hay productos por debajo del tope mínimo." : "No hay productos registrados."}
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  productsTableBody.innerHTML = filtered
+    .map((p) => {
+      const stock = Number(p.stock || 0);
+      const minStock = Number(p.minStock || 0);
+      const needsRestock = stock < minStock;
+      const missingForMin = needsRestock ? (minStock - stock) : 0;
+
+      const stockBadge = needsRestock
+        ? `<span class="badge text-bg-danger">${stock}</span>`
+        : `<span class="badge text-bg-secondary">${stock}</span>`;
+
+      const restockBadge = needsRestock
+        ? `<span class="badge text-bg-danger">Falta suplir (${missingForMin})</span>`
+        : `<span class="badge text-bg-success">Cubierto</span>`;
+
+      return `
+        <tr>
+          <td>${p.id}</td>
+          <td><strong>${p.name}</strong></td>
+          <td>${p.brand}</td>
+          <td>${p.category}</td>
+          <td>${stockBadge}</td>
+          <td>${minStock}</td>
+          <td><strong>${missingForMin}</strong></td>
+          <td>${restockBadge}</td>
+          <td>${formatCOP(p.salePrice)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+async function loadProducts() {
+  try {
+    const response = await fetch(`${API_BASE}/products`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const products = await response.json();
+    cachedProducts = products;
+
+    apiStatus.className = "badge text-bg-success";
+    apiStatus.textContent = "API conectada (:8081)";
+
+    if (saleItemsBody.children.length === 0) {
+      addSaleRow(2, 5);
+    } else {
+      refreshExistingSaleSelects();
+    }
+
+    updateStockKpisAndTable(products);
+  } catch (error) {
+    apiStatus.className = "badge text-bg-danger";
+    apiStatus.textContent = "API sin conexión";
+    productsTableBody.innerHTML = `
+      <tr>
+        <td colspan="9" class="text-center text-danger py-4">
+          No se pudo conectar con ${API_BASE}/products (${error.message}). Verifica que BackendApplication esté corriendo.
+        </td>
+      </tr>
+    `;
+  }
+}
+
+async function loadSalesHistory() {
+  try {
+    const response = await fetch(`${API_BASE}/sales`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const sales = await response.json();
+
+    if (sales.length === 0) {
+      salesHistoryBody.innerHTML = `<tr><td colspan="9" class="text-center py-3">No hay ventas registradas.</td></tr>`;
+      return;
+    }
+
+    const sorted = [...sales].sort((a, b) => Number(b.id) - Number(a.id));
+    salesHistoryBody.innerHTML = sorted
+      .map((s) => `
+        <tr>
+          <td>#${s.id}</td>
+          <td>${formatDate(s.saleDate)}</td>
+          <td>${s.customer?.fullName || `ID ${s.customer?.id ?? "-"}`}</td>
+          <td>${s.employee?.fullName || `ID ${s.employee?.id ?? "-"}`}</td>
+          <td>${formatCOP(s.subtotal)}</td>
+          <td>${formatCOP(s.tax)}</td>
+          <td><strong>${formatCOP(s.total)}</strong></td>
+          <td><span class="badge text-bg-success">${s.status || "COMPLETED"}</span></td>
+          <td>
+            <button type="button" class="btn btn-sm btn-outline-success view-sale-details-btn" data-sale-id="${s.id}">
+              Ver ítems
+            </button>
+          </td>
+        </tr>
+      `)
+      .join("");
+  } catch (error) {
+    salesHistoryBody.innerHTML = `
+      <tr>
+        <td colspan="9" class="text-center text-danger py-3">
+          Error cargando historial de ventas: ${error.message}
+        </td>
+      </tr>
+    `;
+  }
+}
+
+async function openSaleDetails(saleId) {
+  try {
+    const response = await fetch(`${API_BASE}/sales/${saleId}/details`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const details = await response.json();
+    saleDetailsTitle.textContent = `Detalle de Venta #${saleId}`;
+
+    if (details.length === 0) {
+      saleDetailsBody.innerHTML = `<tr><td colspan="4" class="text-center py-2">Sin ítems registrados.</td></tr>`;
+    } else {
+      saleDetailsBody.innerHTML = details
+        .map((d) => `
+          <tr>
+            <td>${d.product?.name || `Producto #${d.product?.id ?? "-"}`}</td>
+            <td>${d.quantity}</td>
+            <td>${formatCOP(d.unitPrice)}</td>
+            <td><strong>${formatCOP(d.lineTotal)}</strong></td>
+          </tr>
+        `)
+        .join("");
+    }
+    saleDetailsBox.classList.remove("d-none");
+  } catch (error) {
+    showAlert(`Error al cargar detalle de venta #${saleId}: ${error.message}`, "danger");
+  }
+}
+
+async function loadBreakdownsHistory() {
+  try {
+    const response = await fetch(`${API_BASE}/breakdowns/orders`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const orders = await response.json();
+
+    if (orders.length === 0) {
+      breakdownsHistoryBody.innerHTML = `<tr><td colspan="8" class="text-center py-3">No hay órdenes de despiece registradas.</td></tr>`;
+      return;
+    }
+
+    const sorted = [...orders].sort((a, b) => Number(b.id) - Number(a.id));
+    breakdownsHistoryBody.innerHTML = sorted
+      .map((o) => `
+        <tr>
+          <td>#${o.id}</td>
+          <td>${formatDate(o.createdAt)}</td>
+          <td>${o.rule?.sourceProduct?.name || `Producto #${o.rule?.sourceProduct?.id ?? "-"}`}</td>
+          <td><span class="badge text-bg-secondary">-${o.sourceQuantity}</span></td>
+          <td>${o.rule?.targetProduct?.name || `Producto #${o.rule?.targetProduct?.id ?? "-"}`}</td>
+          <td><span class="badge text-bg-primary">+${o.generatedQuantity}</span></td>
+          <td>${o.employee?.fullName || `ID ${o.employee?.id ?? "-"}`}</td>
+          <td>${o.notes || "-"}</td>
+        </tr>
+      `)
+      .join("");
+  } catch (error) {
+    breakdownsHistoryBody.innerHTML = `
+      <tr>
+        <td colspan="8" class="text-center text-danger py-3">
+          Error cargando órdenes de despiece: ${error.message}
+        </td>
+      </tr>
+    `;
+  }
+}
+
 async function loadUsers() {
   const selectedRole = roleFilter.value;
   const endpoint = selectedRole
@@ -147,62 +372,15 @@ async function loadUsers() {
   }
 }
 
-async function loadProducts() {
-  try {
-    const response = await fetch(`${API_BASE}/products`);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const products = await response.json();
-    cachedProducts = products;
+onlyLowStockToggle.addEventListener("change", () => updateStockKpisAndTable(cachedProducts));
+closeSaleDetailsBtn.addEventListener("click", () => saleDetailsBox.classList.add("d-none"));
 
-    apiStatus.className = "badge text-bg-success";
-    apiStatus.textContent = "API conectada (:8081)";
-
-    if (saleItemsBody.children.length === 0) {
-      addSaleRow(2, 5);
-    } else {
-      refreshExistingSaleSelects();
-    }
-
-    if (products.length === 0) {
-      productsTableBody.innerHTML = `<tr><td colspan="8" class="text-center py-4">No hay productos registrados.</td></tr>`;
-      return;
-    }
-
-    productsTableBody.innerHTML = products
-      .map((p) => {
-        const isLowStock = p.stock <= p.minStock;
-        const stockBadge = isLowStock
-          ? `<span class="badge text-bg-danger">${p.stock}</span>`
-          : `<span class="badge text-bg-secondary">${p.stock}</span>`;
-
-        return `
-          <tr>
-            <td>${p.id}</td>
-            <td><strong>${p.name}</strong></td>
-            <td>${p.brand}</td>
-            <td>${p.category}</td>
-            <td>${p.unitOfMeasure}</td>
-            <td>${stockBadge}</td>
-            <td>${p.minStock}</td>
-            <td>${formatCOP(p.salePrice)}</td>
-          </tr>
-        `;
-      })
-      .join("");
-  } catch (error) {
-    apiStatus.className = "badge text-bg-danger";
-    apiStatus.textContent = "API sin conexión";
-    productsTableBody.innerHTML = `
-      <tr>
-        <td colspan="8" class="text-center text-danger py-4">
-          No se pudo conectar con ${API_BASE}/products (${error.message}). Verifica que BackendApplication esté corriendo.
-        </td>
-      </tr>
-    `;
+salesHistoryBody.addEventListener("click", (event) => {
+  const btn = event.target.closest(".view-sale-details-btn");
+  if (btn) {
+    openSaleDetails(btn.dataset.saleId);
   }
-}
+});
 
 addSaleItemBtn.addEventListener("click", () => addSaleRow());
 
@@ -276,7 +454,7 @@ breakdownForm.addEventListener("submit", async (event) => {
     }
 
     showAlert(`Despiece #${data.id} ejecutado: generó ${data.generatedQuantity} unidades.`);
-    await loadProducts();
+    await Promise.all([loadProducts(), loadBreakdownsHistory()]);
   } catch (error) {
     showAlert(`Error al ejecutar despiece: ${error.message}`, "danger");
   }
@@ -310,7 +488,7 @@ saleForm.addEventListener("submit", async (event) => {
     }
 
     showAlert(`Venta #${data.id} registrada (${items.length} producto(s)) por un total de ${formatCOP(data.total)}.`);
-    await loadProducts();
+    await Promise.all([loadProducts(), loadSalesHistory()]);
   } catch (error) {
     showAlert(`Error al registrar venta: ${error.message}`, "danger");
   }
@@ -319,6 +497,10 @@ saleForm.addEventListener("submit", async (event) => {
 roleFilter.addEventListener("change", loadUsers);
 refreshUsersBtn.addEventListener("click", loadUsers);
 refreshBtn.addEventListener("click", loadProducts);
+refreshSalesBtn.addEventListener("click", loadSalesHistory);
+refreshBreakdownsBtn.addEventListener("click", loadBreakdownsHistory);
 
 loadUsers();
 loadProducts();
+loadSalesHistory();
+loadBreakdownsHistory();
