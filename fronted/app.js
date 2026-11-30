@@ -109,6 +109,37 @@ function openEditProductForm(productId) {
   editProductCard.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+async function toggleProductActive(productId) {
+  const product = cachedProducts.find((p) => Number(p.id) === Number(productId));
+  if (!product) return;
+
+  const nextActive = !(product.active !== false);
+  const payload = {
+    ...product,
+    active: nextActive
+  };
+
+  try {
+    const response = await fetch(`${API_BASE}/products/${productId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || `Error HTTP ${response.status}`);
+    }
+
+    showAlert(
+      `Producto #${data.id} (${data.name}) ahora está ${data.active ? "Activo" : "Inactivo"}.`
+    );
+    await loadProducts();
+  } catch (error) {
+    showAlert(`Error al cambiar estado del producto: ${error.message}`, "danger");
+  }
+}
+
 function addSaleRow(defaultProductId = null, defaultQty = 1) {
   const row = document.createElement("tr");
   const initialId = defaultProductId ?? (cachedProducts[0]?.id || "");
@@ -206,7 +237,7 @@ function updateStockKpisAndTable(products) {
   if (filtered.length === 0) {
     productsTableBody.innerHTML = `
       <tr>
-        <td colspan="10" class="text-center py-4">
+        <td colspan="11" class="text-center py-4">
           ${query || onlyLowStockToggle.checked
             ? "No hay productos que coincidan con el filtro actual."
             : "No hay productos registrados."}
@@ -220,6 +251,7 @@ function updateStockKpisAndTable(products) {
     .map((p) => {
       const stock = Number(p.stock || 0);
       const minStock = Number(p.minStock || 0);
+      const isActive = p.active !== false;
       const needsRestock = stock < minStock;
       const missingForMin = needsRestock ? (minStock - stock) : 0;
 
@@ -230,6 +262,14 @@ function updateStockKpisAndTable(products) {
       const restockBadge = needsRestock
         ? `<span class="badge text-bg-danger">Falta suplir (${missingForMin})</span>`
         : `<span class="badge text-bg-success">Cubierto</span>`;
+
+      const activeBadge = isActive
+        ? `<span class="badge text-bg-success">Activo</span>`
+        : `<span class="badge text-bg-secondary">Inactivo</span>`;
+
+      const toggleBtn = isActive
+        ? `<button type="button" class="btn btn-sm btn-outline-danger toggle-active-btn" data-product-id="${p.id}">Desactivar</button>`
+        : `<button type="button" class="btn btn-sm btn-outline-success toggle-active-btn" data-product-id="${p.id}">Activar</button>`;
 
       const restockBtn = needsRestock
         ? `<button type="button" class="btn btn-sm btn-warning restock-fill-btn" data-product-id="${p.id}" data-missing="${missingForMin}">Reponer tope</button>`
@@ -248,7 +288,8 @@ function updateStockKpisAndTable(products) {
           <td><strong>${missingForMin}</strong></td>
           <td>${restockBadge}</td>
           <td>${formatCOP(p.salePrice)}</td>
-          <td class="d-flex gap-1">${editBtn}${restockBtn}</td>
+          <td>${activeBadge}</td>
+          <td class="d-flex flex-wrap gap-1">${editBtn}${toggleBtn}${restockBtn}</td>
         </tr>
       `;
     })
@@ -281,7 +322,7 @@ async function loadProducts() {
     apiStatus.textContent = "API sin conexión";
     productsTableBody.innerHTML = `
       <tr>
-        <td colspan="10" class="text-center text-danger py-4">
+        <td colspan="11" class="text-center text-danger py-4">
           No se pudo conectar con ${API_BASE}/products (${error.message}). Verifica que BackendApplication esté corriendo.
         </td>
       </tr>
@@ -597,6 +638,12 @@ stockEntryForm.addEventListener("submit", async (event) => {
 });
 
 productsTableBody.addEventListener("click", (event) => {
+  const toggleBtn = event.target.closest(".toggle-active-btn");
+  if (toggleBtn) {
+    toggleProductActive(toggleBtn.dataset.productId);
+    return;
+  }
+
   const editBtn = event.target.closest(".edit-product-btn");
   if (editBtn) {
     openEditProductForm(editBtn.dataset.productId);
