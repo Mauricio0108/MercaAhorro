@@ -520,6 +520,11 @@ productsTableBody.addEventListener("click", (event) => {
   const productId = btn.dataset.productId;
   const missing = Number(btn.dataset.missing || 1);
 
+  const inventoryTabBtn = document.getElementById("tab-inventory-btn");
+  if (inventoryTabBtn && !inventoryTabBtn.classList.contains("active")) {
+    bootstrap.Tab.getOrCreateInstance(inventoryTabBtn).show();
+  }
+
   syncEntryProductSelect(productId);
   document.getElementById("entryQuantity").value = Math.max(1, missing);
   document.getElementById("entryNotes").value = `Reposición para cubrir tope mínimo (+${missing})`;

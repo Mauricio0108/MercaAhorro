@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MercaAhorro - Inventario, Despiece, Ventas y Usuarios</title>
+  <title>MercaAhorro - Panel Operativo</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
 </head>
 <body class="bg-light">
@@ -17,7 +17,7 @@
   <main class="container pb-5">
     <div id="alertBox"></div>
 
-    <!-- Indicadores de Inventario para Empleados -->
+    <!-- Indicadores de Inventario visibles en todo momento -->
     <div class="row g-3 mb-4">
       <div class="col-md-3">
         <div class="card shadow-sm h-100">
@@ -56,427 +56,464 @@
       </div>
     </div>
 
-    <!-- Crear Nuevo Producto -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-info text-dark">
-        <strong>Crear Nuevo Producto (POST /api/products)</strong>
-      </div>
-      <div class="card-body">
-        <form id="createProductForm" class="row g-3">
-          <div class="col-md-4">
-            <label class="form-label">Nombre (name)</label>
-            <input type="text" class="form-control" id="prodName" placeholder="Ej. Chocolate en Barra x250g" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Marca (brand)</label>
-            <input type="text" class="form-control" id="prodBrand" placeholder="Ej. Corona" required />
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Categoría (category)</label>
-            <input type="text" class="form-control" id="prodCategory" placeholder="Ej. Despensa" required />
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Unidad (unitOfMeasure)</label>
-            <select class="form-select" id="prodUnit" required>
-              <option value="UNIT">UNIT</option>
-              <option value="PACK">PACK</option>
-              <option value="BOX">BOX</option>
-              <option value="BAG">BAG</option>
-              <option value="TRAY">TRAY</option>
-              <option value="POUND">POUND</option>
-            </select>
-          </div>
+    <!-- Navegación por Pestañas -->
+    <ul class="nav nav-tabs mb-4" id="mainTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold" id="tab-inventory-btn" data-bs-toggle="tab" data-bs-target="#pane-inventory" type="button" role="tab">
+          Inventario y Reposición
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="tab-operations-btn" data-bs-toggle="tab" data-bs-target="#pane-operations" type="button" role="tab">
+          Ventas y Despiece
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="tab-movements-btn" data-bs-toggle="tab" data-bs-target="#pane-movements" type="button" role="tab">
+          Movimientos
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="tab-users-btn" data-bs-toggle="tab" data-bs-target="#pane-users" type="button" role="tab">
+          Usuarios
+        </button>
+      </li>
+    </ul>
 
-          <div class="col-md-2">
-            <label class="form-label">Stock inicial (stock)</label>
-            <input type="number" class="form-control" id="prodStock" value="0" min="0" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Tope mín. (minStock)</label>
-            <input type="number" class="form-control" id="prodMinStock" value="5" min="0" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Stock máx. (maxStock)</label>
-            <input type="number" class="form-control" id="prodMaxStock" value="50" min="1" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Precio compra</label>
-            <input type="number" step="0.01" class="form-control" id="prodPurchasePrice" value="3000.00" min="0" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Precio venta</label>
-            <input type="number" step="0.01" class="form-control" id="prodSalePrice" value="4200.00" min="0" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Vencimiento</label>
-            <input type="date" class="form-control" id="prodExpirationDate" />
-          </div>
-
-          <div class="col-md-3 d-flex align-items-end">
-            <button type="submit" class="btn btn-info w-100 fw-semibold">Guardar Producto</button>
-          </div>
-          <div class="col-md-9">
-            <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
-            <pre id="createProductResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 90px; overflow: auto;">{}</pre>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- Entrada de Mercancía / Reposición -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-warning text-dark">
-        <strong>Registrar Entrada de Mercancía / Reposición (POST /api/products/{id}/stock)</strong>
-      </div>
-      <div class="card-body">
-        <form id="stockEntryForm" class="row g-3 align-items-end">
-          <div class="col-md-4">
-            <label class="form-label">Producto</label>
-            <select class="form-select" id="entryProductId" required></select>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Empleado ID</label>
-            <input type="number" class="form-control" id="entryEmployeeId" value="3" min="1" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Cantidad (ENTRY)</label>
-            <input type="number" class="form-control" id="entryQuantity" value="10" min="1" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Notas</label>
-            <input type="text" class="form-control" id="entryNotes" placeholder="Reposición tope" />
-          </div>
-          <div class="col-md-2">
-            <button type="submit" class="btn btn-warning w-100 fw-semibold">Registrar Entrada</button>
-          </div>
-        </form>
-        <div class="mt-3">
-          <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
-          <pre id="stockEntryResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 120px; overflow: auto;">{}</pre>
-        </div>
-      </div>
-    </div>
-
-    <div class="row g-4 mb-4">
-      <!-- Tarjeta de Despiece -->
-      <div class="col-lg-5">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-primary text-white">
-            <strong>Orden de Despiece (Breakdown)</strong>
+    <div class="tab-content" id="mainTabsContent">
+      <!-- PESTAÑA 1: INVENTARIO Y REPOSICIÓN -->
+      <div class="tab-pane fade show active" id="pane-inventory" role="tabpanel">
+        <!-- Entrada de Mercancía / Reposición -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-warning text-dark">
+            <strong>Registrar Entrada de Mercancía / Reposición (POST /api/products/{id}/stock)</strong>
           </div>
           <div class="card-body">
-            <form id="breakdownForm" class="row g-3">
-              <div class="col-sm-4">
-                <label class="form-label">Regla ID (ruleId)</label>
-                <input type="number" class="form-control" id="ruleId" value="1" min="1" required />
+            <form id="stockEntryForm" class="row g-3 align-items-end">
+              <div class="col-md-4">
+                <label class="form-label">Producto</label>
+                <select class="form-select" id="entryProductId" required></select>
               </div>
-              <div class="col-sm-4">
-                <label class="form-label">Empleado ID (employeeId)</label>
-                <input type="number" class="form-control" id="breakdownEmployeeId" value="3" min="1" required />
+              <div class="col-md-2">
+                <label class="form-label">Empleado ID</label>
+                <input type="number" class="form-control" id="entryEmployeeId" value="3" min="1" required />
               </div>
-              <div class="col-sm-4">
-                <label class="form-label">Cantidad origen (sourceQuantity)</label>
-                <input type="number" class="form-control" id="sourceQuantity" value="1" min="1" required />
+              <div class="col-md-2">
+                <label class="form-label">Cantidad (ENTRY)</label>
+                <input type="number" class="form-control" id="entryQuantity" value="10" min="1" required />
               </div>
-              <div class="col-12">
+              <div class="col-md-2">
                 <label class="form-label">Notas</label>
-                <input type="text" class="form-control" id="breakdownNotes" placeholder="Ej. Despiece desde interfaz" />
+                <input type="text" class="form-control" id="entryNotes" placeholder="Reposición tope" />
               </div>
-              <div class="col-12">
-                <button type="submit" class="btn btn-primary w-100">Ejecutar Despiece</button>
+              <div class="col-md-2">
+                <button type="submit" class="btn btn-warning w-100 fw-semibold">Registrar Entrada</button>
               </div>
             </form>
             <div class="mt-3">
               <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
-              <pre id="breakdownResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 150px; overflow: auto;">{}</pre>
+              <pre id="stockEntryResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 110px; overflow: auto;">{}</pre>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Tarjeta de Venta Múltiple -->
-      <div class="col-lg-7">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-            <strong>Registrar Venta Múltiple (Sale)</strong>
-            <button type="button" class="btn btn-sm btn-light" id="addSaleItemBtn">+ Agregar producto</button>
+        <!-- Tabla de Inventario y Reposición -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Inventario y Control de Tope Mínimo (/api/products)</strong>
+            <button class="btn btn-sm btn-outline-secondary" id="refreshBtn">Actualizar</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>ID</th>
+                  <th>Nombre</th>
+                  <th>Marca</th>
+                  <th>Categoría</th>
+                  <th>Existencia</th>
+                  <th>Tope Mín.</th>
+                  <th>Faltante para tope</th>
+                  <th>Estado reposición</th>
+                  <th>Precio Venta</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="productsTableBody">
+                <tr><td colspan="10" class="text-center py-4">Cargando productos...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Crear Nuevo Producto -->
+        <div class="card shadow-sm">
+          <div class="card-header bg-info text-dark">
+            <strong>Crear Nuevo Producto (POST /api/products)</strong>
           </div>
           <div class="card-body">
-            <form id="saleForm">
-              <div class="row g-3 mb-3">
-                <div class="col-sm-6">
-                  <label class="form-label">Cliente ID (customerId)</label>
-                  <input type="number" class="form-control" id="customerId" value="6" min="1" required />
-                </div>
-                <div class="col-sm-6">
-                  <label class="form-label">Empleado ID (employeeId)</label>
-                  <input type="number" class="form-control" id="saleEmployeeId" value="3" min="1" required />
-                </div>
+            <form id="createProductForm" class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Nombre (name)</label>
+                <input type="text" class="form-control" id="prodName" placeholder="Ej. Chocolate en Barra x250g" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Marca (brand)</label>
+                <input type="text" class="form-control" id="prodBrand" placeholder="Ej. Corona" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Categoría (category)</label>
+                <input type="text" class="form-control" id="prodCategory" placeholder="Ej. Despensa" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Unidad (unitOfMeasure)</label>
+                <select class="form-select" id="prodUnit" required>
+                  <option value="UNIT">UNIT</option>
+                  <option value="PACK">PACK</option>
+                  <option value="BOX">BOX</option>
+                  <option value="BAG">BAG</option>
+                  <option value="TRAY">TRAY</option>
+                  <option value="POUND">POUND</option>
+                </select>
               </div>
 
-              <div class="table-responsive mb-3">
-                <table class="table table-sm table-bordered align-middle mb-0">
-                  <thead class="table-light">
-                    <tr>
-                      <th style="width: 52%;">Producto</th>
-                      <th style="width: 18%;">Cantidad</th>
-                      <th style="width: 20%;">Subtotal línea</th>
-                      <th style="width: 10%;"></th>
-                    </tr>
-                  </thead>
-                  <tbody id="saleItemsBody"></tbody>
-                </table>
+              <div class="col-md-2">
+                <label class="form-label">Stock inicial (stock)</label>
+                <input type="number" class="form-control" id="prodStock" value="0" min="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Tope mín. (minStock)</label>
+                <input type="number" class="form-control" id="prodMinStock" value="5" min="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Stock máx. (maxStock)</label>
+                <input type="number" class="form-control" id="prodMaxStock" value="50" min="1" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Precio compra</label>
+                <input type="number" step="0.01" class="form-control" id="prodPurchasePrice" value="3000.00" min="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Precio venta</label>
+                <input type="number" step="0.01" class="form-control" id="prodSalePrice" value="4200.00" min="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Vencimiento</label>
+                <input type="date" class="form-control" id="prodExpirationDate" />
               </div>
 
-              <div class="bg-light border rounded p-2 mb-3 small">
-                <div class="d-flex justify-content-between">
-                  <span>Subtotal estimado:</span>
-                  <strong id="estimatedSubtotal">$0</strong>
-                </div>
-                <div class="d-flex justify-content-between">
-                  <span>IVA estimado (19%):</span>
-                  <strong id="estimatedTax">$0</strong>
-                </div>
-                <div class="d-flex justify-content-between border-top pt-1 mt-1">
-                  <span>Total estimado:</span>
-                  <strong class="text-success" id="estimatedTotal">$0</strong>
-                </div>
+              <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-info w-100 fw-semibold">Guardar Producto</button>
               </div>
-
-              <button type="submit" class="btn btn-success w-100">Registrar Venta</button>
+              <div class="col-md-9">
+                <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
+                <pre id="createProductResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 90px; overflow: auto;">{}</pre>
+              </div>
             </form>
-
-            <div class="mt-3">
-              <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
-              <pre id="saleResult" class="bg-dark text-warning p-2 rounded small mb-0" style="max-height: 150px; overflow: auto;">{}</pre>
-            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Tabla de Inventario y Reposición -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>Inventario y Control de Tope Mínimo (/api/products)</strong>
-        <button class="btn btn-sm btn-outline-secondary" id="refreshBtn">Actualizar</button>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-striped table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>ID</th>
-              <th>Nombre</th>
-              <th>Marca</th>
-              <th>Categoría</th>
-              <th>Existencia</th>
-              <th>Tope Mín.</th>
-              <th>Faltante para tope</th>
-              <th>Estado reposición</th>
-              <th>Precio Venta</th>
-              <th>Acción</th>
-            </tr>
-          </thead>
-          <tbody id="productsTableBody">
-            <tr><td colspan="10" class="text-center py-4">Cargando productos...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Movimientos de Inventario -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
-        <strong>Movimientos de Inventario (/api/movements)</strong>
-        <div class="d-flex align-items-center gap-2">
-          <select class="form-select form-select-sm w-auto" id="movementTypeFilter">
-            <option value="">Todos los tipos</option>
-            <option value="ENTRY">ENTRY</option>
-            <option value="EXIT">EXIT</option>
-            <option value="BREAKDOWN_IN">BREAKDOWN_IN</option>
-            <option value="BREAKDOWN_OUT">BREAKDOWN_OUT</option>
-          </select>
-          <button class="btn btn-sm btn-outline-light" id="refreshMovementsBtn">Actualizar</button>
-        </div>
-      </div>
-      <div class="card-body">
-        <div class="table-responsive">
-          <table class="table table-striped table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>ID</th>
-                <th>Fecha</th>
-                <th>Tipo</th>
-                <th>Producto</th>
-                <th>Cantidad</th>
-                <th>Empleado</th>
-                <th>Notas</th>
-              </tr>
-            </thead>
-            <tbody id="movementsTableBody">
-              <tr><td colspan="7" class="text-center py-3">Cargando movimientos...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Historial de Ventas -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-        <strong>Historial de Ventas (/api/sales)</strong>
-        <button class="btn btn-sm btn-outline-light" id="refreshSalesBtn">Actualizar</button>
-      </div>
-      <div class="card-body">
-        <div class="table-responsive">
-          <table class="table table-striped table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>ID</th>
-                <th>Fecha</th>
-                <th>Cliente</th>
-                <th>Empleado</th>
-                <th>Subtotal</th>
-                <th>IVA</th>
-                <th>Total</th>
-                <th>Estado</th>
-                <th>Detalle</th>
-              </tr>
-            </thead>
-            <tbody id="salesHistoryBody">
-              <tr><td colspan="9" class="text-center py-3">Cargando historial de ventas...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div id="saleDetailsBox" class="mt-3 d-none">
-          <div class="border rounded bg-light p-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <strong id="saleDetailsTitle">Detalle de venta</strong>
-              <button type="button" class="btn-close" id="closeSaleDetailsBtn" aria-label="Cerrar"></button>
+      <!-- PESTAÑA 2: VENTAS Y DESPIECE -->
+      <div class="tab-pane fade" id="pane-operations" role="tabpanel">
+        <div class="row g-4 mb-4">
+          <!-- Tarjeta de Despiece -->
+          <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+              <div class="card-header bg-primary text-white">
+                <strong>Orden de Despiece (Breakdown)</strong>
+              </div>
+              <div class="card-body">
+                <form id="breakdownForm" class="row g-3">
+                  <div class="col-sm-4">
+                    <label class="form-label">Regla ID (ruleId)</label>
+                    <input type="number" class="form-control" id="ruleId" value="1" min="1" required />
+                  </div>
+                  <div class="col-sm-4">
+                    <label class="form-label">Empleado ID (employeeId)</label>
+                    <input type="number" class="form-control" id="breakdownEmployeeId" value="3" min="1" required />
+                  </div>
+                  <div class="col-sm-4">
+                    <label class="form-label">Cantidad origen (sourceQuantity)</label>
+                    <input type="number" class="form-control" id="sourceQuantity" value="1" min="1" required />
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label">Notas</label>
+                    <input type="text" class="form-control" id="breakdownNotes" placeholder="Ej. Despiece desde interfaz" />
+                  </div>
+                  <div class="col-12">
+                    <button type="submit" class="btn btn-primary w-100">Ejecutar Despiece</button>
+                  </div>
+                </form>
+                <div class="mt-3">
+                  <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
+                  <pre id="breakdownResult" class="bg-dark text-info p-2 rounded small mb-0" style="max-height: 150px; overflow: auto;">{}</pre>
+                </div>
+              </div>
             </div>
+          </div>
+
+          <!-- Tarjeta de Venta Múltiple -->
+          <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+              <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <strong>Registrar Venta Múltiple (Sale)</strong>
+                <button type="button" class="btn btn-sm btn-light" id="addSaleItemBtn">+ Agregar producto</button>
+              </div>
+              <div class="card-body">
+                <form id="saleForm">
+                  <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                      <label class="form-label">Cliente ID (customerId)</label>
+                      <input type="number" class="form-control" id="customerId" value="6" min="1" required />
+                    </div>
+                    <div class="col-sm-6">
+                      <label class="form-label">Empleado ID (employeeId)</label>
+                      <input type="number" class="form-control" id="saleEmployeeId" value="3" min="1" required />
+                    </div>
+                  </div>
+
+                  <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                      <thead class="table-light">
+                        <tr>
+                          <th style="width: 52%;">Producto</th>
+                          <th style="width: 18%;">Cantidad</th>
+                          <th style="width: 20%;">Subtotal línea</th>
+                          <th style="width: 10%;"></th>
+                        </tr>
+                      </thead>
+                      <tbody id="saleItemsBody"></tbody>
+                    </table>
+                  </div>
+
+                  <div class="bg-light border rounded p-2 mb-3 small">
+                    <div class="d-flex justify-content-between">
+                      <span>Subtotal estimado:</span>
+                      <strong id="estimatedSubtotal">$0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                      <span>IVA estimado (19%):</span>
+                      <strong id="estimatedTax">$0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between border-top pt-1 mt-1">
+                      <span>Total estimado:</span>
+                      <strong class="text-success" id="estimatedTotal">$0</strong>
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn btn-success w-100">Registrar Venta</button>
+                </form>
+
+                <div class="mt-3">
+                  <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
+                  <pre id="saleResult" class="bg-dark text-warning p-2 rounded small mb-0" style="max-height: 150px; overflow: auto;">{}</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historial de Ventas -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+            <strong>Historial de Ventas (/api/sales)</strong>
+            <button class="btn btn-sm btn-outline-light" id="refreshSalesBtn">Actualizar</button>
+          </div>
+          <div class="card-body">
             <div class="table-responsive">
-              <table class="table table-sm table-bordered bg-white mb-0">
+              <table class="table table-striped table-hover align-middle mb-0">
                 <thead class="table-light">
                   <tr>
-                    <th>Producto</th>
-                    <th>Cantidad</th>
-                    <th>Precio unitario</th>
-                    <th>Total línea</th>
+                    <th>ID</th>
+                    <th>Fecha</th>
+                    <th>Cliente</th>
+                    <th>Empleado</th>
+                    <th>Subtotal</th>
+                    <th>IVA</th>
+                    <th>Total</th>
+                    <th>Estado</th>
+                    <th>Detalle</th>
                   </tr>
                 </thead>
-                <tbody id="saleDetailsBody"></tbody>
+                <tbody id="salesHistoryBody">
+                  <tr><td colspan="9" class="text-center py-3">Cargando historial de ventas...</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div id="saleDetailsBox" class="mt-3 d-none">
+              <div class="border rounded bg-light p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <strong id="saleDetailsTitle">Detalle de venta</strong>
+                  <button type="button" class="btn-close" id="closeSaleDetailsBtn" aria-label="Cerrar"></button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered bg-white mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Producto</th>
+                        <th>Cantidad</th>
+                        <th>Precio unitario</th>
+                        <th>Total línea</th>
+                      </tr>
+                    </thead>
+                    <tbody id="saleDetailsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historial de Órdenes de Despiece -->
+        <div class="card shadow-sm">
+          <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <strong>Historial de Órdenes de Despiece (/api/breakdowns/orders)</strong>
+            <button class="btn btn-sm btn-outline-light" id="refreshBreakdownsBtn">Actualizar</button>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>ID</th>
+                    <th>Fecha</th>
+                    <th>Producto Origen</th>
+                    <th>Cant. Origen</th>
+                    <th>Producto Generado</th>
+                    <th>Cant. Generada</th>
+                    <th>Empleado</th>
+                    <th>Notas</th>
+                  </tr>
+                </thead>
+                <tbody id="breakdownsHistoryBody">
+                  <tr><td colspan="8" class="text-center py-3">Cargando órdenes de despiece...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 3: MOVIMIENTOS -->
+      <div class="tab-pane fade" id="pane-movements" role="tabpanel">
+        <div class="card shadow-sm">
+          <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+            <strong>Movimientos de Inventario (/api/movements)</strong>
+            <div class="d-flex align-items-center gap-2">
+              <select class="form-select form-select-sm w-auto" id="movementTypeFilter">
+                <option value="">Todos los tipos</option>
+                <option value="ENTRY">ENTRY</option>
+                <option value="EXIT">EXIT</option>
+                <option value="BREAKDOWN_IN">BREAKDOWN_IN</option>
+                <option value="BREAKDOWN_OUT">BREAKDOWN_OUT</option>
+              </select>
+              <button class="btn btn-sm btn-outline-light" id="refreshMovementsBtn">Actualizar</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>ID</th>
+                    <th>Fecha</th>
+                    <th>Tipo</th>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th>Empleado</th>
+                    <th>Notas</th>
+                  </tr>
+                </thead>
+                <tbody id="movementsTableBody">
+                  <tr><td colspan="7" class="text-center py-3">Cargando movimientos...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 4: USUARIOS -->
+      <div class="tab-pane fade" id="pane-users" role="tabpanel">
+        <div class="card shadow-sm">
+          <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <strong>Gestión de Usuarios (/api/users)</strong>
+            <div class="d-flex align-items-center gap-2">
+              <select class="form-select form-select-sm w-auto" id="roleFilter">
+                <option value="">Todos los roles</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="EMPLOYEE">EMPLOYEE</option>
+                <option value="CUSTOMER">CUSTOMER</option>
+              </select>
+              <button class="btn btn-sm btn-outline-light" id="refreshUsersBtn">Actualizar</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="userForm" class="row g-3 mb-4">
+              <div class="col-md-3">
+                <label class="form-label">Nombre completo (fullName)</label>
+                <input type="text" class="form-control" id="fullName" placeholder="Ej. Laura Restrepo" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Documento (documentNumber)</label>
+                <input type="text" class="form-control" id="documentNumber" placeholder="Ej. 1036112233" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Correo (email)</label>
+                <input type="email" class="form-control" id="email" placeholder="laura@correo.com" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Teléfono (phone)</label>
+                <input type="text" class="form-control" id="phone" placeholder="3009876543" />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Rol (role)</label>
+                <select class="form-select" id="userRole" required>
+                  <option value="CUSTOMER">CUSTOMER</option>
+                  <option value="EMPLOYEE">EMPLOYEE</option>
+                  <option value="ADMIN">ADMIN</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Contraseña (password)</label>
+                <input type="password" class="form-control" id="userPassword" placeholder="Mínimo 4 caracteres" required />
+              </div>
+              <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-dark w-100">Registrar Usuario</button>
+              </div>
+              <div class="col-md-6">
+                <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
+                <pre id="userResult" class="bg-dark text-light p-2 rounded small mb-0" style="max-height: 90px; overflow: auto;">{}</pre>
+              </div>
+            </form>
+
+            <div class="table-responsive">
+              <table class="table table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Documento</th>
+                    <th>Correo</th>
+                    <th>Teléfono</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                  <tr><td colspan="7" class="text-center py-3">Cargando usuarios...</td></tr>
+                </tbody>
               </table>
             </div>
           </div>
         </div>
       </div>
     </div>
-
-    <!-- Historial de Órdenes de Despiece -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <strong>Historial de Órdenes de Despiece (/api/breakdowns/orders)</strong>
-        <button class="btn btn-sm btn-outline-light" id="refreshBreakdownsBtn">Actualizar</button>
-      </div>
-      <div class="card-body">
-        <div class="table-responsive">
-          <table class="table table-striped table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>ID</th>
-                <th>Fecha</th>
-                <th>Producto Origen</th>
-                <th>Cant. Origen</th>
-                <th>Producto Generado</th>
-                <th>Cant. Generada</th>
-                <th>Empleado</th>
-                <th>Notas</th>
-              </tr>
-            </thead>
-            <tbody id="breakdownsHistoryBody">
-              <tr><td colspan="8" class="text-center py-3">Cargando órdenes de despiece...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sección de Usuarios -->
-    <div class="card shadow-sm">
-      <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-        <strong>Gestión de Usuarios (/api/users)</strong>
-        <div class="d-flex align-items-center gap-2">
-          <select class="form-select form-select-sm w-auto" id="roleFilter">
-            <option value="">Todos los roles</option>
-            <option value="ADMIN">ADMIN</option>
-            <option value="EMPLOYEE">EMPLOYEE</option>
-            <option value="CUSTOMER">CUSTOMER</option>
-          </select>
-          <button class="btn btn-sm btn-outline-light" id="refreshUsersBtn">Actualizar</button>
-        </div>
-      </div>
-      <div class="card-body">
-        <form id="userForm" class="row g-3 mb-4">
-          <div class="col-md-3">
-            <label class="form-label">Nombre completo (fullName)</label>
-            <input type="text" class="form-control" id="fullName" placeholder="Ej. Laura Restrepo" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Documento (documentNumber)</label>
-            <input type="text" class="form-control" id="documentNumber" placeholder="Ej. 1036112233" required />
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Correo (email)</label>
-            <input type="email" class="form-control" id="email" placeholder="laura@correo.com" required />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Teléfono (phone)</label>
-            <input type="text" class="form-control" id="phone" placeholder="3009876543" />
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Rol (role)</label>
-            <select class="form-select" id="userRole" required>
-              <option value="CUSTOMER">CUSTOMER</option>
-              <option value="EMPLOYEE">EMPLOYEE</option>
-              <option value="ADMIN">ADMIN</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Contraseña (password)</label>
-            <input type="password" class="form-control" id="userPassword" placeholder="Mínimo 4 caracteres" required />
-          </div>
-          <div class="col-md-3 d-flex align-items-end">
-            <button type="submit" class="btn btn-dark w-100">Registrar Usuario</button>
-          </div>
-          <div class="col-md-6">
-            <small class="text-muted d-block mb-1">Última respuesta JSON:</small>
-            <pre id="userResult" class="bg-dark text-light p-2 rounded small mb-0" style="max-height: 90px; overflow: auto;">{}</pre>
-          </div>
-        </form>
-
-        <div class="table-responsive">
-          <table class="table table-striped table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>ID</th>
-                <th>Nombre</th>
-                <th>Documento</th>
-                <th>Correo</th>
-                <th>Teléfono</th>
-                <th>Rol</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody id="usersTableBody">
-              <tr><td colspan="7" class="text-center py-3">Cargando usuarios...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
